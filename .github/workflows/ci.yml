@@ -105,11 +105,11 @@ jobs:
       - name: Install clang for libFuzzer
         run: sudo apt-get update && sudo apt-get install -y clang
       - name: replay_decode smoke
-        run: cargo +nightly fuzz run replay_decode -- -max_total_time=60
+        run: cargo +nightly fuzz run replay_decode --target x86_64-unknown-linux-gnu -- -max_total_time=60
       - name: config_kv_decode smoke
-        run: cargo +nightly fuzz run config_kv_decode -- -max_total_time=30
+        run: cargo +nightly fuzz run config_kv_decode --target x86_64-unknown-linux-gnu -- -max_total_time=30
       - name: config_doc smoke
-        run: cargo +nightly fuzz run config_doc -- -max_total_time=30
+        run: cargo +nightly fuzz run config_doc --target x86_64-unknown-linux-gnu -- -max_total_time=30
 
   supply-chain:
     name: cargo-deny / audit
