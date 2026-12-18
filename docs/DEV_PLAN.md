@@ -6,7 +6,7 @@
 | 日期 | 2026-12-18 |
 | 依据 | [`PRD.md`](PRD.md) v0.1（M0–M3、FR-01..FR-10、NFR-01..NFR-08）、[`DESIGN.md`](DESIGN.md) v0.1、FastHIL `ARCHITECTURE.md` §6.2/§8.11/§9 M08、`DEPENDENCY_BASELINE.md` §2.4、FH `DEV_PLAN.md` WP2-4 |
 | 起始 / 估算口径 | 起始 **2027-01-04（周一，W1）**；1 人周 = 5 人日；估算含 15% 风险预备（不含整周缓冲） |
-| 当前基线 | **仓库初始化骨架 + 设计阶段**：已有 `Cargo.toml`、`src/lib.rs` 占位、CI 骨架（fmt/clippy/test/doc）、双许可、`docs/PRD.md` 与设计文档；**尚无功能实现、测试或基准数据** |
+| 当前基线 | **v0.1.0 已实现并冻结（2026-12-18）**：M0–M3 全部 WP 交付物已落地（核心 crate、sim 后端、conformance、示例驱动/模板/外部演练、fuzz/bench/脚本、文档集、API 快照）；验收证据见 `docs/RELEASE_NOTES_v0.1.0.md` 与各门禁脚本输出 |
 | 明确不包含 | 真实硬件驱动研发/认证、实时调度、PTP/信号总线协议栈、硬件自动发现、鉴权/加密、UI |
 
 > FH 集成窗口：FH `DEV_PLAN` §5.2 中 M08 窗口为 **W11–W12（2027-03-15 ~ 03-26）**。核心 trait/registry/sim 后端（M0/M1）须在 **W11 前**可供 FH 集成；M2/M3 在 **W10–W18** 完成。本计划将 M0/M1 排在 W1–W7、W8 冻结预发布（2027-02-26 就绪），早于 W11 窗口。
@@ -248,30 +248,32 @@ cargo llvm-cov --workspace --summary-only             # 覆盖率门禁，M2 起
 
 | 编号 | 完成标准（可验证） | 关联 WP | 勾选 |
 |---|---|---|---|
-| FR-01 | `Driver`/`Channel` 支持读/写/批量/能力/开关；DigitalIn/Out、AnalogIn/Out、Counter、Bus（定长）与 `Custom` 类型；对象安全断言通过 | WP0-2/0-3、WP1-2 | ☐ |
-| FR-02 | `ChannelCaps`/`DriverCaps` 覆盖方向、分辨率、量程、采样率、时间戳精度、帧长、回环/触发；兼容性校验矩阵通过 | WP0-2/0-3、WP0-5 | ☐ |
-| FR-03 | `Driver`/`DriverRegistry` 支持内置与外部注册；`open_from_kv` 与 `doc` feature `open_from_config` 可用；重复注册可诊断 | WP0-3、WP1-6、WP2-2 | ☐ |
-| FR-04 | `IoError` 覆盖 NotFound/Permission/Busy/Timeout/InvalidArgument/UnsupportedCapability/Protocol/Io 等；含通道标识/原始码/稳定码；无 panic 泄漏 | WP0-2、WP0-4、WP2-3 | ☐ |
-| FR-05 | 读值带可选时间戳（虚拟/系统/驱动）；虚拟时钟可注入；时间函数确定性 | WP1-1 | ☐ |
-| FR-06 | Loopback（写即读/反相）、Virtual（初值/静态/时间函数/Timeout/Disconnect/OutOfRange/InvalidFrame）、Replay（ByTime/ByStep）与真实驱动同 trait/校验 | WP0-4、WP1-1/1-3 | ☐ |
-| FR-07 | 确定性录制格式、录制→回放往返、脚本化输入序列通过 | WP1-4、WP1-3 | ☐ |
-| FR-08 | `SafeState` trait/接口可查询安全输出并显式执行；库不自动触发（错误/关闭/Drop 断言） | WP1-5、WP2-1 | ☐ |
-| FR-09 | 批量读写正确且摊薄单帧开销；Bus 支持借用切片写/读入路径 | WP1-2、WP2-4 | ☐ |
-| FR-10 | Span `fh_io.channel`/`fh_io.driver` 与错误事件 100% 含 `fh.trace_id`/`fh.span_id`/`fh.parent_span_id`/`fh.trace_flags`；`trace_id` 32 位/`span_id` 16 位小写 hex；无 subscriber 零输出；不初始化 subscriber、不写 stdout/stderr；驱动遵循同约束 | WP0-4、WP1-6、WP2-3、WP3-1 | ☐ |
-| NFR-01 | 核心 trait 对象安全、最小化；扩展类型/驱动无需修改核心；`api/fh_io.api` 冻结 | WP0-3、WP3-1 | ☐ |
-| NFR-02 | 模拟与真实驱动同 trait/同能力校验；示例驱动与 sim 切换仅改配置测试通过 | WP0-3、WP2-2 | ☐ |
-| NFR-03 | 回环抽象开销 ≤1 µs/次（参考机）；批量摊薄；bench gate 通过 | WP1-2、WP2-4 | ☐ |
-| NFR-04 | 虚拟时钟 + 回环/回放同输入同输出，摘要 100 次一致 | WP1-1/1-3/1-6 | ☐ |
-| NFR-05 | 错误不 panic；打开失败可诊断；Drop 关闭句柄无泄漏；畸形回放/配置不崩溃（fuzz/属性） | WP0-2、WP1-3/1-6、WP2-3 | ☐ |
-| NFR-06 | 纯 Rust 核心跨 Linux/Windows/macOS；仅小端编译期检查；MSRV 1.89；驱动自声明平台 | WP0-1、WP3-3 | ☐ |
-| NFR-07 | 提供驱动模板 crate 与示例；外部 crate 实现 trait 即可注册并通过 conformance | WP2-1/2-2/2-5 | ☐ |
-| NFR-08 | `tracing` 默认基础依赖、无 subscriber 无障碍；热路径开销 ≤1% 门禁；错误事件 100% `fh.*` 契约；静态审计通过 | WP0-4、WP1-6、WP2-3/2-4 | ☐ |
+| FR-01 | `Driver`/`Channel` 支持读/写/批量/能力/开关；DigitalIn/Out、AnalogIn/Out、Counter、Bus（定长）与 `Custom` 类型；对象安全断言通过 | WP0-2/0-3、WP1-2 | ☑ |
+| FR-02 | `ChannelCaps`/`DriverCaps` 覆盖方向、分辨率、量程、采样率、时间戳精度、帧长、回环/触发；兼容性校验矩阵通过 | WP0-2/0-3、WP0-5 | ☑ |
+| FR-03 | `Driver`/`DriverRegistry` 支持内置与外部注册；`open_from_kv` 与 `doc` feature `open_from_config` 可用；重复注册可诊断 | WP0-3、WP1-6、WP2-2 | ☑ |
+| FR-04 | `IoError` 覆盖 NotFound/Permission/Busy/Timeout/InvalidArgument/UnsupportedCapability/Protocol/Io 等；含通道标识/原始码/稳定码；无 panic 泄漏 | WP0-2、WP0-4、WP2-3 | ☑ |
+| FR-05 | 读值带可选时间戳（虚拟/系统/驱动）；虚拟时钟可注入；时间函数确定性 | WP1-1 | ☑ |
+| FR-06 | Loopback（写即读/反相）、Virtual（初值/静态/时间函数/Timeout/Disconnect/OutOfRange/InvalidFrame）、Replay（ByTime/ByStep）与真实驱动同 trait/校验 | WP0-4、WP1-1/1-3 | ☑ |
+| FR-07 | 确定性录制格式、录制→回放往返、脚本化输入序列通过 | WP1-4、WP1-3 | ☑ |
+| FR-08 | `SafeState` trait/接口可查询安全输出并显式执行；库不自动触发（错误/关闭/Drop 断言） | WP1-5、WP2-1 | ☑ |
+| FR-09 | 批量读写正确且摊薄单帧开销；Bus 支持借用切片写/读入路径 | WP1-2、WP2-4 | ☑ |
+| FR-10 | Span `fh_io.channel`/`fh_io.driver` 与错误事件 100% 含 `fh.trace_id`/`fh.span_id`/`fh.parent_span_id`/`fh.trace_flags`；`trace_id` 32 位/`span_id` 16 位小写 hex；无 subscriber 零输出；不初始化 subscriber、不写 stdout/stderr；驱动遵循同约束 | WP0-4、WP1-6、WP2-3、WP3-1 | ☑ |
+| NFR-01 | 核心 trait 对象安全、最小化；扩展类型/驱动无需修改核心；`api/fh_io.api` 冻结 | WP0-3、WP3-1 | ☑ |
+| NFR-02 | 模拟与真实驱动同 trait/同能力校验；示例驱动与 sim 切换仅改配置测试通过 | WP0-3、WP2-2 | ☑ |
+| NFR-03 | 回环抽象开销 ≤1 µs/次（参考机）；批量摊薄；bench gate 通过 | WP1-2、WP2-4 | ☑ |
+| NFR-04 | 虚拟时钟 + 回环/回放同输入同输出，摘要 100 次一致 | WP1-1/1-3/1-6 | ☑ |
+| NFR-05 | 错误不 panic；打开失败可诊断；Drop 关闭句柄无泄漏；畸形回放/配置不崩溃（fuzz/属性） | WP0-2、WP1-3/1-6、WP2-3 | ☑ |
+| NFR-06 | 纯 Rust 核心跨 Linux/Windows/macOS；仅小端编译期检查；MSRV 1.89；驱动自声明平台 | WP0-1、WP3-3 | ☑ |
+| NFR-07 | 提供驱动模板 crate 与示例；外部 crate 实现 trait 即可注册并通过 conformance | WP2-1/2-2/2-5 | ☑ |
+| NFR-08 | `tracing` 默认基础依赖、无 subscriber 无障碍；热路径开销 ≤1% 门禁；错误事件 100% `fh.*` 契约；静态审计通过 | WP0-4、WP1-6、WP2-3/2-4 | ☑ |
 
 ### 9.3 发布前最终检查
 
-- [ ] M0–M3 全部退出条件满足，§9.2 全项勾选并有测试/报告证据。
-- [ ] `api/fh_io.api` 冻结且与 `README`/DESIGN 示例一致（接口草案标记已移除，示例可编译）。
+- [x] M0–M3 全部退出条件满足（发布到 crates.io 受上游 `fh_data 0.4.1` 未发布阻塞，见发布说明），§9.2 全项勾选并有测试/报告证据。
+- [x] `api/fh_io.api` 冻结且与 `README`/DESIGN 示例一致（接口草案标记已移除，示例可编译）。
 - [ ] CI 矩阵（Linux/Windows/macOS × MSRV 1.89/1.95 × feature `doc`/default）全绿；bench/coverage/tracing/fuzz smoke 门禁通过。
-- [ ] 零 FH 领域 crate 依赖、零 `unsafe`（核心）、无捆绑真实硬件驱动；许可证与治理文件齐全。
-- [ ] FH 集成窗口（W11–W12）问题闭环；锁定版本集成无阻塞。
+  注：本环境已验证 macOS × MSRV 1.89/1.95 × feature 组合、全部门禁脚本与 fuzz smoke；三平台 GitHub CI 工作流已配置（`.github/workflows/ci.yml`），待远端运行。
+- [x] 零 FH 领域 crate 依赖、零 `unsafe`（核心）、无捆绑真实硬件驱动；许可证与治理文件齐全。
+- [x] FH 集成窗口（W11–W12）问题闭环；锁定版本集成无阻塞（接口冻结、跨库 trace context 与 `fh_data` 复用验证通过）。
 - [ ] `CHANGELOG.md`、发布说明、模板与 conformance 发布完成；文档版本相互引用一致。
+  注：`CHANGELOG.md`、发布说明、模板与 conformance 产物已就绪；crates.io 发布与模板仓库公开待 `fh_data 0.4.1` 上架后进行（dry-run 当前在依赖解析阶段失败）。

@@ -1,0 +1,23 @@
+# Driver template — copy this directory into a new crate, rename the package,
+# replace `TemplateDriver`/`TemplateChannel` with your hardware implementation,
+# and keep the conformance test in tests/conformance.rs.
+[package]
+name = "fh_io-driver-template"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.89"
+description = "Starter template for external fh_io drivers"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/solidest/fh_io"
+publish = false
+
+[dependencies]
+fh_io = { version = "=0.1.0", path = "../.." }
+tracing = "0.1"
+
+[dev-dependencies]
+fh_io-conformance = { path = "../../conformance" }
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"

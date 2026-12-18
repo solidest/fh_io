@@ -8,6 +8,52 @@ license = "MIT OR Apache-2.0"
 repository = "https://github.com/solidest/fh_io"
 keywords = ["hardware", "io", "simulation", "driver", "hal"]
 categories = ["embedded", "development-tools"]
+readme = "README.md"
+exclude = [
+    "conformance",
+    "examples/example_driver",
+    "examples/external_adoption",
+    "template",
+    "fuzz",
+    "benches",
+    "tests",
+    "docs",
+    "scripts",
+    "api",
+]
+
+[features]
+default = []
+doc = []
+bench-support = []
 
 [dependencies]
 tracing = "0.1"
+fh_data = { version = "=0.4.1", path = "vendor/fh_data", default-features = false }
+
+[dev-dependencies]
+criterion = "0.5"
+proptest = "1"
+static_assertions = "1"
+tempfile = "3"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["std", "fmt", "registry"] }
+
+[[bench]]
+name = "loopback"
+harness = false
+
+[[bench]]
+name = "tracing_overhead"
+harness = false
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+
+[profile.bench]
+lto = "thin"
+codegen-units = 1
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"

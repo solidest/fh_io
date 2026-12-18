@@ -4,9 +4,9 @@
 
 | 项 | 内容 |
 |---|---|
-| 文档版本 | v0.1（设计稿） |
+| 文档版本 | v0.1 |
 | 日期 | 2026-12-18 |
-| 当前状态 | **仓库初始化骨架 / 设计阶段**：仅 `Cargo.toml`、`src/lib.rs` 占位、CI 骨架、许可证与文档；无功能实现、测试或基准数据 |
+| 当前状态 | **v0.1.0 已实现并冻结**：核心 crate、模拟后端、conformance、示例驱动/模板、fuzz/bench/脚本/文档与 API 快照均已完成；门禁结果见 `docs/RELEASE_NOTES_v0.1.0.md` |
 | 产品边界 | 纯 Rust（edition 2021，MSRV 1.89，仅小端，MIT OR Apache-2.0）核心（trait + 模拟后端）+ 外部驱动生态；**不捆绑真实硬件驱动** |
 
 ## 1. 权威文档与同步规则
@@ -29,9 +29,10 @@
 2. **不捆绑真实硬件驱动**：核心 `src/` 仅含 trait、能力/错误、注册表、模拟后端（Loopback/Virtual/Replay/录制/脚本）、时钟、安全态与 tracing；真实驱动只允许存在于独立 crate/示例目录（`examples/` 下的示例驱动 `publish = false`）。
 3. **无网络/云/外设访问**：库与测试不得访问网络、云服务、真实设备或依赖本机环境变量；模拟与测试完全本地、确定性。
 4. **依赖白名单**：
-   - 运行依赖仅允许：`tracing = "0.1"`（必需）、`fh_data = "=0.4.1"`（`default-features = false`，仅 `TraceContext` 辅助）。
+   - 运行依赖仅允许：`tracing = "0.1"`（必需）、`fh_data = "=0.4.1"`（`default-features = false`，仅 `TraceContext`/`doc` 辅助，vendored 于 `vendor/fh_data`）。
    - 测试/基准/模糊测试允许 dev-dependencies：`tracing-subscriber`（仅测试捕获）、`criterion`、`proptest`、fuzz 工具；**不得**进入正常依赖。
    - 禁止 `tracing-subscriber`/exporter、日志框架、`tokio`、`serde`、`unsafe` FFI 库进入核心依赖；新增依赖须走 RFC/评审并更新 DESIGN §3.3。
+   - `bench-support` 为非默认 feature，仅提供关闭 tracing 门控的参考通道用于配对基准；不得改变默认 tracing 基线或成为默认 feature。
 5. **不做**：实时调度、信号总线、硬件自动发现、设备树、配置 UI、鉴权/加密、`no_std`、异步核心 trait。
 
 ## 3. 工作流程

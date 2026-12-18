@@ -1,0 +1,19 @@
+[package]
+name = "fh_io_external_echo"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.89"
+description = "WP2-5 external adoption exercise: driver built from the template"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[dependencies]
+fh_io = { version = "=0.1.0", path = "../.." }
+tracing = "0.1"
+
+[dev-dependencies]
+fh_io-conformance = { path = "../../conformance" }
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"

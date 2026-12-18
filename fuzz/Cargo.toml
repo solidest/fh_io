@@ -1,0 +1,37 @@
+[package]
+name = "fh_io-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2021"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+fh_io = { path = "..", features = ["doc"] }
+fh_data = { path = "../vendor/fh_data", default-features = false }
+
+[[bin]]
+name = "replay_decode"
+path = "fuzz_targets/replay_decode.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "config_kv_decode"
+path = "fuzz_targets/config_kv_decode.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "config_doc"
+path = "fuzz_targets/config_doc.rs"
+test = false
+doc = false
+bench = false
+
+[profile.release]
+debug = 1

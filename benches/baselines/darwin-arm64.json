@@ -1,0 +1,22 @@
+{
+  "benches": {
+    "loopback": {
+      "batch_256_per_frame_ns": 5.450848,
+      "batch_64_per_frame_ns": 5.408531,
+      "overhead_ns": 10.732666,
+      "reference_ns": 0.238832,
+      "single_ns": 10.971584
+    },
+    "tracing_overhead": {
+      "batch1024_instrumented_ns": 5441.667,
+      "batch1024_overhead_ratio": 0.991294,
+      "batch1024_reference_ns": 5484.729,
+      "overhead_ratio": 0.991294,
+      "single_instrumented_ns": 11.056832,
+      "single_overhead_ratio": 1.016954,
+      "single_reference_ns": 10.8725
+    }
+  },
+  "generated_utc": "2026-12-18T12:02:32Z",
+  "platform": "darwin-arm64"
+}

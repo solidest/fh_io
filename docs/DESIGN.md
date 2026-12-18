@@ -2,13 +2,13 @@
 
 | 项 | 内容 |
 |---|---|
-| 文档版本 | v0.1（设计稿） |
+| 文档版本 | v0.1（实现基线） |
 | 日期 | 2026-12-18 |
-| 状态 | 设计阶段 · 仓库初始化骨架；文中 Rust 签名均为**接口草案（待实现）** |
+| 状态 | 已实现并冻结 v0.1 API（与 `api/fh_io.api` 一致） |
 | 依据 | [`PRD.md`](PRD.md) v0.1（FR-01..FR-10、NFR-01..NFR-08）、FastHIL `ARCHITECTURE.md` §6.2/§8.11/§9 M08（D8/D18）、`requirements.md` REQ-EXT-006、`DEPENDENCY_BASELINE.md` §2.4、`DEV_PLAN.md` |
 | 范围 | 核心 crate `fh_io`、内置模拟后端、驱动 conformance 套件与外部驱动模板约定 |
 
-> 说明：本仓库当前仅含 `Cargo.toml`、`src/lib.rs` 骨架、CI 骨架与许可证，**尚未实现任何 API 或基准**。本文所有类型/trait/方法均为接口草案，性能数字均为 PRD 目标口径而非实测结果。
+> 说明：本文档描述的类型/trait/方法已全部实现，公共 API 由 `api/fh_io.api` 快照冻结；基准与覆盖率实测结果见 [`BENCHMARKS.md`](BENCHMARKS.md) 与 [`COVERAGE.md`](COVERAGE.md)。
 ## 1. 引言
 ### 1.1 目的
 给出 `fh_io`（FastHIL M08：硬件通道抽象与模拟后端）的技术设计基线：同一业务逻辑通过统一通道 trait 运行在真实硬件（外部驱动 crate）与内置模拟后端（Loopback/Virtual/Replay/录制）之上，满足 FR-01..FR-10、NFR-01..NFR-08 与统一 `tracing` 基线（ARCHITECTURE §8.11）。
@@ -94,6 +94,8 @@ tracing-subscriber = "0.3"   # 仅契约测试捕获 Span/Event；不进库依�
 | dev: `criterion`/`proptest`/fuzz | 实现期锁定 | 仅基准/属性/fuzz | 不进入库依赖 |
 
 `#![forbid(unsafe_code)]`、`#![warn(missing_docs)]`；Cargo lints 对库路径禁止 `unwrap_used`/`expect_used`（测试模块显式 allow）。模拟后端不做 feature 门控（FR-06「内置」）；核心依赖 `std`（`Box/Arc/RwLock/File/Instant`），`no_std` 不在范围。
+
+实现期补充：`fh_data = "=0.4.1"` 以 `path = "vendor/fh_data"` 随仓库 vendored（保持锁定版本与 `default-features = false`），以便离线/可复现构建；新增非默认 feature `bench-support` 仅暴露 `bench_support::reference_loopback_channel`（关闭 tracing 门控的同路径参考通道）供 NFR-08 配对基准使用，不改变默认行为与 tracing 依赖。
 ### 3.4 外部驱动模板与 conformance 位置
 - **模板**：独立仓库 `fh_io-driver-template`，含 `Driver`/`Channel` 骨架、`tests/conformance.rs`（dev-dependency 引入 `fh_io-conformance`）、tracing/unsafe/平台声明规则说明。
 - **conformance 套件**：本仓库 `conformance/` 发布为 `fh_io-conformance`，暴露 `run_driver_suite(driver)` 等入口；可用 `tracing-subscriber` 的 scoped subscriber 捕获事件，不初始化进程全局 subscriber。
@@ -279,7 +281,9 @@ KeyValueConfig / fh_data::Doc ──解析（有界、零 panic）──► Chan
 ### 6.3 Virtual 后端
 - `VirtualConfig`：`initial: SampleValue`、`static_value: Option<SampleValue>`、`time_fn: Option<TimeFn>`、`faults: Vec<Fault>`、`safe_state: Option<Sample>`、`script: Option<Script>`。
 - 值语义：`static_value`（恒为该值）与 `time_fn`（在 `t = clock.now_ns()` 求值，`TimeFn::Constant/Linear/Sine/Table` 全确定性、无随机）**互斥**，同时配置报 `Config`；仅 `initial` 时输入返回初值，输出写后读返回最后写入值；Bus 输入返回模板帧（长度须等于 `frame_len`），输出返回最后写入帧。
-- 故障注入（按通道操作计数，1 起算，确定性；关闭重开重置）：
+- 故障注入（按通道操作计数，1 起算，确定性；仅 `DisconnectAfter` 使用累计操作总数，其余按读/写各自计数；关闭重开重置）：
+
+  > 实现约定：`OutOfRange` 在对应读或写序号命中且 `value` 不在 `caps.range` 时生效；`InvalidFrame` 在第 `nth` 次 Bus 读到时返回 `InvalidFrame`；故障返回的 `IoError.raw_code` 使用 `sim::RAW_CODE_FAULT_*` 常量，回放/脚本耗尽使用 `RAW_CODE_EOF`。
 
 | 故障 | 触发操作 | 行为 | 返回错误 |
 |---|---|---|---|
@@ -300,7 +304,8 @@ Record（seq 严格递增，time_ns 单调不减）: seq u32; time_ns u64; flags
   payload_len u16 (≤MAX_FRAME_LEN); payload: Digital 1B(0/1) | Analog f64 LE | Counter u64 LE |
   Bus: frame_id u32 LE + 帧数据
 ```
-- 解析顺序：校验 magic/version/header_len/flags/reserved → 校验 `record_count`/`channel_len`/`frame_len` 与总大小 ≤ `MAX_REPLAY_BYTES` → 流式逐条解析；长度用 `checked_add` 并与剩余字节比较后才推进/分配；`seq`/`time_ns` 单调性、保留位、载荷精确长度、尾部残留均返回 `Protocol`/`InvalidFrame`，**不 panic、不产生部分生效状态**（解析完成前不创建通道）。
+- 实现冻结格式细节（v1）：固定头 64B 之后紧跟 `channel_len` 字节通道名（UTF-8），`header_len = 64 + channel_len`（`26..64` 为保留零字节，必须为 0）；`frame_len` 对 Bus 必须为 `1..=MAX_FRAME_LEN`，非 Bus 必须为 0；记录载荷 `payload_len` 精确等于该类型载荷长度（Bus 为 `4 + frame_len`，故 Bus 的 `payload_len` 上限为 `MAX_FRAME_LEN + 4`，其余 ≤ `MAX_FRAME_LEN`）；`seq` 严格递增、`time_ns` 单调不减（首条任意），记录 flags 仅 bit0（`injected_fault`）允许；`ReplayConfig.mode` 决定 `ByStep`/`ByTime` 回放语义。
+- 解析顺序：校验 magic/version/header_len/flags/reserved → 校验 `record_count`/`channel_len`/`frame_len` 与总大小 ≤ `MAX_REPLAY_BYTES` → 流式逐条解析；长度用 `checked_add` 并与剩余字节比较后才推进/分配；`seq`/`time_ns` 单调性、保留位、载荷精确长度、尾部残留均返回 `Protocol`/`InvalidFrame`，**不 panic、不产生部分生效状态**（解析完成前不创建通道）。ByStep/ByTime 耗尽无数据返回 `Timeout` 且 `raw_code = RAW_CODE_EOF`；`read_bus_into` 在缓冲区小于 `frame_len` 时预检返回 `InvalidArgument`，不消费输入。
 - 回放模式：`ByTime` 取 `clock.now_ns()` 返回 `time_ns <= now` 的下一帧（单帧 `read` 无到期帧返回 `Timeout`，批量返回 `Ok(0)`）；`ByStep`（默认）每次读返回下一帧，耗尽返回 `Timeout`（`raw_code` 区分 EOF）。
 - 录制器：`Recorder` 包装 `Write`（文件/内存缓冲），`record(&sample)` 写确定性记录；`finish()` 回填 `record_count` 并校验总大小；`Drop` 时 flush（忽略错误）。Loopback/Virtual 可旁路录制，形成「录制 → `ReplaySource::Bytes/File` → 回放」往返测试；`ReplaySource::Script` 将 `ScriptStep` 转为内存记录序列，复用同一回放引擎与时间/步序语义。
 ### 6.5 SafeState 调用约定
@@ -491,10 +496,11 @@ python3 scripts/check_tracing_baseline.py && python3 scripts/bench_gate.py  # �
 | 回放格式版本 / `ByTime` 语义 | 64 字节头 + 版本号 `1`；保留位必须 0；超限/未知版本显式拒绝；解析完成前无副作用；无到期帧单帧 `Timeout`、批量 `Ok(0)` | 建议 M1 冻结 |
 | SafeState 形态 | 独立对象安全 trait + `Channel::safe_state() -> Option<&mut dyn SafeState>`；不自动触发 | 建议 M1 冻结 |
 | `fh_data` 依赖定位 / conformance 位置 | 辅助依赖（`default-features=false`）提供 `TraceContext`；`Doc` 由 `doc` feature 开启；`fh_rpc` 不进依赖；同仓 `conformance/` 独立可发布 crate，示例驱动 `publish=false` | 建议采纳（M0 复核） |
-| 重复注册策略 | 默认拒绝（`InvalidArgument`）；需要替换时提供显式 `replace`（M0 冻结） | 待实现确认 |
-| 驱动 panic 隔离 | 核心不捕获驱动 panic；conformance 以 `catch_unwind` 断言驱动不 panic；FFI 边界由驱动兜底 | 待 M2 评审 |
+| 重复注册策略 | 默认拒绝（`InvalidArgument`）；提供显式 `replace`/`replace_arc` 返回旧驱动（已冻结） | 已实现（M0） |
+| 驱动 panic 隔离 | 核心不捕获驱动 panic；conformance 以 `catch_unwind` 断言驱动不 panic；FFI 边界由驱动兜底 | 已实现（M2，conformance 覆盖） |
 ## 16. 变更记录
 
 | 版本 | 日期 | 变更内容 |
 |---|---|---|
 | v0.1 | 2026-12-18 | 初始设计稿：架构与模块布局、核心类型接口草案、模拟后端/回放格式、错误与资源上限、tracing 基线、测试与追溯矩阵、开放决策 |
+| v0.1-impl | 2026-12-18 | 实现基线与冻结：确认 `replace`/`replace_arc`、回放 v1 头部/载荷细节与错误码、Virtual 故障计数与 `RAW_CODE_*`、`read_bus_into` 预检、vendored `fh_data 0.4.1`、`bench-support` 基准参考 feature；API 快照 `api/fh_io.api` 生成 |

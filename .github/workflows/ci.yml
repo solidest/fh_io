@@ -10,11 +10,12 @@ env:
 
 jobs:
   check:
-    name: fmt / clippy / test / doc (Rust ${{ matrix.toolchain }})
-    runs-on: ubuntu-latest
+    name: check (${{ matrix.os }}, Rust ${{ matrix.toolchain }})
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
         toolchain: ["1.95.0", "1.89.0"]
     steps:
       - uses: actions/checkout@v4
@@ -23,12 +24,96 @@ jobs:
           toolchain: ${{ matrix.toolchain }}
           components: rustfmt, clippy
       - name: Format
-        if: matrix.toolchain == '1.95.0'
+        if: matrix.toolchain == '1.95.0' && matrix.os == 'ubuntu-latest'
         run: cargo fmt --all -- --check
       - name: Clippy
-        run: cargo clippy --all-targets --all-features -- -D warnings
-      - name: Test
-        run: cargo test --all-features
-      - name: Docs
         if: matrix.toolchain == '1.95.0'
+        run: cargo clippy --all-targets --all-features -- -D warnings
+      - name: Test (all features)
+        run: cargo test --all-features
+      - name: Test (no default features)
+        run: cargo test --no-default-features
+      - name: Test (feature doc)
+        run: cargo test --features doc
+      - name: MSRV check (all targets)
+        run: cargo check --all-targets --all-features
+      - name: Docs
+        if: matrix.toolchain == '1.95.0' && matrix.os == 'ubuntu-latest'
         run: RUSTDOCFLAGS="-D warnings" cargo doc --all-features --no-deps
+
+  ecosystem:
+    name: conformance / example / template / external
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.95.0
+          components: rustfmt, clippy
+      - name: Conformance crate
+        run: cargo test --manifest-path conformance/Cargo.toml
+      - name: Example driver
+        run: cargo test --manifest-path examples/example_driver/Cargo.toml
+      - name: External adoption driver
+        run: cargo test --manifest-path examples/external_adoption/Cargo.toml
+      - name: Driver template
+        run: cargo test --manifest-path template/fh_io-driver-template/Cargo.toml
+
+  gates:
+    name: bench / tracing / api / coverage gates
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.95.0
+          components: llvm-tools-preview
+      - uses: dtolnay/rust-toolchain@nightly
+        with:
+          components: llvm-tools-preview
+      - uses: taiki-e/install-action@cargo-llvm-cov
+      - name: Static tracing audit
+        run: python3 scripts/check_tracing_baseline.py
+      - name: Docs consistency
+        run: python3 scripts/check_docs.py
+      - name: API snapshot
+        run: python3 scripts/api_snapshot.py
+      - name: Bench compile
+        run: cargo bench --no-run
+      - name: Bench gate
+        run: python3 scripts/bench_gate.py
+      - name: Tracing overhead gate
+        run: python3 scripts/tracing_overhead.py --check
+      - name: Coverage gate
+        run: python3 scripts/coverage_gate.py
+      - name: Package contents check
+        run: bash scripts/publish_check.sh
+
+  fuzz:
+    name: fuzz smoke
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@nightly
+      - uses: taiki-e/install-action@cargo-fuzz
+      - name: replay_decode smoke
+        run: cargo fuzz run replay_decode -- -max_total_time=60
+      - name: config_kv_decode smoke
+        run: cargo fuzz run config_kv_decode -- -max_total_time=30
+      - name: config_doc smoke
+        run: cargo fuzz run config_doc -- -max_total_time=30
+
+  supply-chain:
+    name: cargo-deny / audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.95.0
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check
+      - uses: rustsec/audit-check@v2
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}

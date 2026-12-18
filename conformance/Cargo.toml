@@ -1,0 +1,20 @@
+[package]
+name = "fh_io-conformance"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.89"
+description = "Conformance test suite for fh_io drivers"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/solidest/fh_io"
+keywords = ["hardware", "io", "driver", "conformance", "testing"]
+categories = ["embedded", "development-tools"]
+readme = "README.md"
+
+[dependencies]
+fh_io = { version = "=0.1.0", path = ".." }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["std", "registry"] }
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"

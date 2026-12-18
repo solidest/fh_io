@@ -1,8 +1,11 @@
 /target/
+**/target/
 **/*.rs.bk
 *.pdb
 /Cargo.lock
+**/Cargo.lock
 /fuzz/target/
+**/target/
 /fuzz/corpus
 /fuzz/artifacts
 .DS_Store
