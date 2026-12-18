@@ -59,6 +59,14 @@ All notable changes to `fh_io` are documented here. The format follows
   `docs/DRIVER_GUIDE.md`, `docs/BENCHMARKS.md`, `docs/COVERAGE.md`,
   `docs/EXTERNAL_ADOPTION.md`.
 
+### Fixed
+
+- Scoped-subscriber robustness: span helpers now return `None` when the
+  current thread has no active subscriber even if another thread has one;
+  `fh_io-conformance` and the tracing contract tests serialize scoped capture
+  sessions and keep a guard dispatch so tracing's shared callsite interest
+  cache cannot be poisoned to `never` under parallel tests.
+
 ### Notes
 
 - Core crate is `#![forbid(unsafe_code)]`, requires little-endian targets, MSRV

@@ -8,10 +8,40 @@ use fh_io::{
 };
 use std::collections::BTreeMap;
 use std::fmt;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard};
 use tracing::field::{Field, Visit};
 use tracing::span::{Attributes, Id};
 use tracing::{Event, Level, Subscriber};
+
+static SUBSCRIBER_LOCK: Mutex<()> = Mutex::new(());
+
+/// Keeps the global callsite interest cache from being cached as `never` by
+/// other threads while a scoped capture subscriber is active (tracing-core
+/// computes cached interest across registered dispatchers; with a single
+/// scoped dispatcher a registration from a no-subscriber thread would poison
+/// the shared cache).
+struct InterestGuardSubscriber;
+
+impl Subscriber for InterestGuardSubscriber {
+    fn enabled(&self, _metadata: &tracing::Metadata<'_>) -> bool {
+        true
+    }
+    fn new_span(&self, _span: &Attributes<'_>) -> Id {
+        Id::from_u64(1)
+    }
+    fn record(&self, _span: &Id, _values: &tracing::span::Record<'_>) {}
+    fn record_follows_from(&self, _span: &Id, _follows: &Id) {}
+    fn event(&self, _event: &Event<'_>) {}
+    fn enter(&self, _span: &Id) {}
+    fn exit(&self, _span: &Id) {}
+}
+
+fn lock_test() -> MutexGuard<'static, ()> {
+    match SUBSCRIBER_LOCK.lock() {
+        Ok(guard) => guard,
+        Err(poisoned) => poisoned.into_inner(),
+    }
+}
 use tracing_subscriber::layer::{Context, Layer, SubscriberExt};
 use tracing_subscriber::registry;
 
@@ -103,6 +133,8 @@ impl Capture {
 }
 
 fn run_with<F: FnOnce()>(capture: &Capture, f: F) {
+    let _lock = lock_test();
+    let _interest_guard = tracing::Dispatch::new(InterestGuardSubscriber);
     let subscriber = capture.subscriber();
     tracing::subscriber::with_default(subscriber, f);
 }
@@ -438,8 +470,11 @@ fn capability_mismatch_and_driver_register_events() {
         assert_error_event(event);
     }
     let spans = capture.spans();
-    assert!(spans.iter().any(|s| s.name == "fh_io.driver"
-        && s.fields.get("operation").map(String::as_str) == Some("register")));
+    assert!(
+        spans.iter().any(|s| s.name == "fh_io.driver"
+            && s.fields.get("operation").map(String::as_str) == Some("register")),
+        "spans={spans:?} events={events:?}"
+    );
     for span in &spans {
         assert_fh_fields(&span.fields);
     }
@@ -631,6 +666,7 @@ fn error_with_raw_code_and_driver_error_events() {
 
 #[test]
 fn no_subscriber_operations_are_silent_noops() {
+    let _lock = lock_test();
     // With no subscriber installed, spans are disabled and operations work.
     let mut ch = SimDriver::new()
         .open(&ChannelConfig::digital_out("d0"))

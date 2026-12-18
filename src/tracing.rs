@@ -186,6 +186,9 @@ fn driver_span_slow(driver_name: &str, operation: &'static str) -> Option<SpanGu
         driver.name = driver_name,
         operation = operation,
     );
+    if span.is_disabled() {
+        return None;
+    }
     Some(SpanGuard::enter(fields, span))
 }
 
@@ -228,6 +231,9 @@ fn channel_lifecycle_span_slow(
         channel.kind = kind,
         operation = operation,
     );
+    if span.is_disabled() {
+        return None;
+    }
     Some(SpanGuard::enter(fields, span))
 }
 
@@ -271,6 +277,9 @@ fn channel_trace_span_slow(
         channel.kind = kind,
         operation = operation,
     );
+    if span.is_disabled() {
+        return None;
+    }
     Some(SpanGuard::enter(fields, span))
 }
 

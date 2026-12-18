@@ -17,10 +17,39 @@ use std::any::Any;
 use std::collections::BTreeMap;
 use std::fmt;
 use std::panic::{catch_unwind, AssertUnwindSafe};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard};
 use tracing::field::{Field, Visit};
 use tracing::span::{Attributes, Id};
 use tracing::{Event, Level, Subscriber};
+
+static SUITE_LOCK: Mutex<()> = Mutex::new(());
+
+fn lock_suite() -> MutexGuard<'static, ()> {
+    match SUITE_LOCK.lock() {
+        Ok(guard) => guard,
+        Err(poisoned) => poisoned.into_inner(),
+    }
+}
+
+/// Enabled always-interest subscriber held for the duration of a suite so
+/// the global tracing callsite interest cache stays non-`never` even if other
+/// test threads register callsites while the scoped capture subscriber is
+/// active.
+struct InterestGuardSubscriber;
+
+impl Subscriber for InterestGuardSubscriber {
+    fn enabled(&self, _metadata: &tracing::Metadata<'_>) -> bool {
+        true
+    }
+    fn new_span(&self, _span: &Attributes<'_>) -> Id {
+        Id::from_u64(1)
+    }
+    fn record(&self, _span: &Id, _values: &tracing::span::Record<'_>) {}
+    fn record_follows_from(&self, _span: &Id, _follows: &Id) {}
+    fn event(&self, _event: &Event<'_>) {}
+    fn enter(&self, _span: &Id) {}
+    fn exit(&self, _span: &Id) {}
+}
 use tracing_subscriber::layer::{Context, Layer, SubscriberExt};
 use tracing_subscriber::registry;
 
@@ -207,6 +236,8 @@ impl<'a> Suite<'a> {
     /// Runs all configured checks (or auto-probes one default configuration
     /// per supported kind when none was supplied).
     pub fn run(self) -> Result<Report, Vec<Failure>> {
+        let _lock = lock_suite();
+        let _interest_guard = tracing::Dispatch::new(InterestGuardSubscriber);
         let mut checker = Checker::new();
         let mut report = Report::default();
 
