@@ -9,6 +9,7 @@
 //! `cargo bench --features bench-support --bench tracing_overhead -- --gate`
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
+#![cfg_attr(not(feature = "bench-support"), allow(dead_code))]
 
 mod common;
 

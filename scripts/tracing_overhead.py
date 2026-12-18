@@ -52,7 +52,7 @@ def run_once() -> dict[str, float] | None:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--check", action="store_true", help="enforce the 1% threshold")
+    parser.add_argument("--check", action="store_true", help="enforce the overhead threshold")
     parser.add_argument("--repeat", type=int, default=3)
     args = parser.parse_args()
 
