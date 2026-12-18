@@ -32,12 +32,12 @@
 
 | 指标 | 实测（3 次中位数） | PRD / 门禁 |
 |---|---|---|
-| `batch1024_instrumented_ns` / `reference_ns` | ~5.6 µs / ~5.5 µs（每 1024 帧 write_batch+read_batch） | — |
-| `overhead_ratio`（batch1024，门禁指标） | **1.0028**（+0.28%） | **≤ 1.01**（≤1%） |
-| `single_overhead_ratio`（scalar write+read，观测项） | **1.0097**（+0.97%） | 报告项 |
+| `batch_per_frame_instrumented_ns` / `reference_ns` | ~5.46 / ~5.47 ns/帧（4096 帧 write_batch+read_batch 配对交替采样 7 次中位数） | — |
+| `overhead_ratio`（batch 配对，门禁指标） | **~1.00**（实测 0.99–1.006，+≤0.6%） | **≤ 1.01**（≤1%） |
+| `single_overhead_ratio`（scalar write+read 配对，观测项） | **~1.01**（+~1%） | 报告项 |
 | 热路径零分配 | `tests/alloc_contract.rs` 通过（无 subscriber 下标量/批量写读 0 次分配） | 强制 |
 
-说明：门禁 `overhead_ratio` 采用 1024 帧批量写+读路径（`read_batch`/`write_batch` 热路径每次调用只做一次 `span_enabled!(TRACE)` 门控），单帧标量路径的额外开销约 0.1 ns/次数级别，受函数调用与计时噪声影响，作为观测项一并记录。所有 tracing 宏调用均先经级别门控，无 subscriber 时不会构造字段缓冲或分配。
+说明：门禁 `overhead_ratio` 采用 4096 帧批量写+读路径（`read_batch`/`write_batch` 热路径每次调用只做一次 `span_enabled!(TRACE)` 门控），并对同一 `LoopbackChannel` 实现的 tracing 开/关两种状态做交替配对采样（IRIR/RIRI）取 7 次配对比值中位数，以消除共享 CI runner 的频率漂移与首次测量偏差。单帧标量路径的额外开销作为观测项记录。所有 tracing 宏调用均先经级别门控，无 subscriber 时不会构造字段缓冲或分配。
 
 ## 3. 运行方式
 

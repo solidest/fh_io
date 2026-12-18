@@ -97,11 +97,11 @@ jobs:
       - uses: dtolnay/rust-toolchain@nightly
       - uses: taiki-e/install-action@cargo-fuzz
       - name: replay_decode smoke
-        run: cargo fuzz run replay_decode -- -max_total_time=60
+        run: cargo +nightly fuzz run replay_decode -- -max_total_time=60
       - name: config_kv_decode smoke
-        run: cargo fuzz run config_kv_decode -- -max_total_time=30
+        run: cargo +nightly fuzz run config_kv_decode -- -max_total_time=30
       - name: config_doc smoke
-        run: cargo fuzz run config_doc -- -max_total_time=30
+        run: cargo +nightly fuzz run config_doc -- -max_total_time=30
 
   supply-chain:
     name: cargo-deny / audit
