@@ -1,0 +1,15 @@
+/target/
+**/*.rs.bk
+*.pdb
+/Cargo.lock
+/fuzz/target/
+/fuzz/corpus
+/fuzz/artifacts
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.env
+.env.*
